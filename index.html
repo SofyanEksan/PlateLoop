@@ -176,7 +176,12 @@ const CRIT={ikan:['Mata','Insang','Lendir','Daging','Bau','Tekstur'],sayur:['Kes
 
 /* ============ state ============ */
 let S,ST,B,R,ALLOC,LOTS,KAR,CRED,PUBCAM,RESI_N=0;
-function seedBatches(){return [
+function seedBatches(){const all=seedAll();return FOKUS?dicatatDapur(all):all;}
+function dicatatDapur(all){const nota={'BCH-1202-BDG-01':'SJ-0201','BCH-1201-LEL-03':'SJ-0187','BCH-1118-LEL-01':'SJ-0142'},jam={'BCH-1202-BDG-01':'2 Des 06.40','BCH-1201-LEL-03':'1 Des 06.50','BCH-1118-LEL-01':'18 Nov 06.45'};
+ return all.filter(b=>b.id!=='BCH-1202-BYM-02').map(b=>{b.status='diterima';const rest=b.ev.filter(e=>e.a!=='sup'&&!e.x.startsWith('QC terima'));rest.forEach(e=>e.x=e.x.replace(', ditawarkan ke pemasok',''));
+  b.ev=[{t:jam[b.id],a:'sppg',x:catatTeks(b.kg,b.kom,b.asal,nota[b.id]),pub:1},...rest];return b;});}
+function catatTeks(kg,kom,asal,nota){return `Dicatat dapur SPPG saat bahan datang: ${kg} kg ${kom.toLowerCase()}, asal ${asal}${nota?', nota '+nota:''}`;}
+function seedAll(){return [
  {id:'BCH-1202-BDG-01',kom:'Ikan bandeng',jenis:'ikan',asal:'Tambak Sidoarjo',jarak:28,kg:90,suhu:3,es:60,tgl:'2 Des 05.10',status:'dikirim',data:true,
   ev:[{t:'2 Des 05.10',a:'sup',x:'Panen dan diberi es: 90 kg, es 60 kg',pub:1},{t:'2 Des 06.40',a:'sup',x:'Agregasi KDMP Gunung Anyar, suhu pusat 3 °C, surat jalan SJ-0201'}]},
  {id:'BCH-1202-BYM-02',kom:'Bayam',jenis:'sayur',asal:'Kebun Gunung Anyar',jarak:4,kg:120,suhu:null,es:0,tgl:'2 Des 05.30',status:'dikirim',data:true,
@@ -200,7 +205,7 @@ function seedLots(){return [
  {id:'LOT-SIL-1125-A',buyer:'sil',produk:'Silase ikan',kg:55,ready:true,siap:'1 Des',batch:['BCH-1201-LEL-03'],offered:false,ordered:false},
  {id:'LOT-KMP-1120-A',buyer:'kmp',produk:'Kompos matang',kg:140,ready:true,siap:'30 Nov',batch:[],offered:false,ordered:false}];}
 function init(){S=S||{};Object.assign(S,{user:null,role:null,loginRole:'sppg',sub:{sppg:'terima',sup:'batch',buy:FOKUS?'jemput':'pesan',bgn:'dasbor',pub:'ringkas'},buyerId:'bsf1',qcId:null,qc:null,qrId:null,
-  gabung:false,sent:false,nm:{masuk:1120,tersaji:1043,ambang:5},dsh:'all',trace:'BCH-1201-LEL-03',po:{},scanIdx:{},newB:{kom:0,asal:1,kg:80,suhu:3,es:50}});
+  gabung:false,sent:false,nm:{masuk:1120,tersaji:1043,ambang:5},dsh:'all',trace:'BCH-1201-LEL-03',po:{},scanIdx:{},newB:{kom:0,asal:1,kg:80,suhu:3,es:50},bd:{kom:3,asal:'Kebun Gunung Anyar',kg:120,nota:'SJ-0202'}});
   ST=seedStreams();B=seedBatches();R=seedReceipts();ALLOC=[];LOTS=seedLots();KAR=[];CRED=62;RESI_N=0;}
 
 /* ============ logika inti ============ */
@@ -250,7 +255,7 @@ function qr(seed){let h=2166136261>>>0;for(const c of seed){h^=c.charCodeAt(0);h
 function traceCard(pub){const opts=B.map(b=>`<option value="${b.id}"${b.id===S.trace?' selected':''}>${b.id} · ${esc(b.kom)}</option>`).join('');
  const b=B.find(x=>x.id===S.trace)||B[0];const evs=b.ev.filter(e=>!pub||e.pub);
  const loop=b.ev.some(e=>e.a==='loop');
- return `<div class="card new"><h3>Telusuri paspor batch</h3><div class="sm muted" style="margin-bottom:8px">${pub?'Pilih ID batch (di aplikasi nyata: pindai QR pada kemasan atau surat jalan).':'Dari panen sampai produk sirkular, satu ID batch.'}</div>
+ return `<div class="card new"><h3>${FOKUS?'Telusuri batch':'Telusuri paspor batch'}</h3><div class="sm muted" style="margin-bottom:8px">${pub?'Pilih ID batch (di aplikasi nyata: pindai QR pada kemasan atau surat jalan).':FOKUS?'Dari pintu dapur sampai pengolah, satu ID batch.':'Dari panen sampai produk sirkular, satu ID batch.'}</div>
  <select class="full" id="trSel" data-chg="trace">${opts}</select>
  <div class="row" style="margin:10px 0 8px"><span><b>${esc(b.kom)}</b> <span class="muted sm">${b.kg} kg · ${esc(b.asal)}</span></span>${loop?chip('Siklus tertutup','good'):chip(b.status==='dikirim'?'Di jalan':'Berjalan','')}</div>
  <div class="tl">${evs.map(e=>`<div class="a-${e.a}"><small>${e.t}</small>${esc(pub&&e.p?e.p:e.x)}</div>`).join('')}</div>
@@ -268,7 +273,7 @@ function viewLogin(){const r=S.loginRole,a=ACC.find(x=>x.r===r);
  <div class="roles">${ROLES.map(x=>`<button type="button" class="role" data-role="${x[0]}" data-act="loginRole" data-v="${x[0]}" aria-selected="${r===x[0]}"><b>${x[1]}</b><span>${x[2]}</span></button>`).join('')}</div>
  <div class="item"><div class="row"><div><b>${a.u}</b><div class="sm muted">${esc(a.n)}</div></div><button class="btn sm" data-act="login" data-v="${r}">Masuk</button></div></div></div>
  ${FOKUS?`<details class="card" open><summary>Alur demo 5 menit (disarankan)</summary><ol>
-  <li><b>Dapur</b> › Terima › pindai dan terima batch hari ini, ID batch tercatat.</li>
+  <li><b>Dapur</b> › Terima › catat bahan yang datang (formulir sudah terisi contoh), ID batch dibuat.</li>
   <li><b>Dapur</b> › Pilah › timbang tiga aliran organik. Coba aktifkan tanda bahaya.</li>
   <li><b>Dapur</b> › Bursa › lihat keputusan mesin, lalu kirim permintaan jemput.</li>
   <li><b>Pengolah</b> › Jemput › konfirmasi dan timbang ulang. Coba isi berat yang selisihnya besar.</li>
@@ -355,12 +360,15 @@ function vSupKembali(){const L=LOTS.filter(l=>l.offered&&l.ready);return rhead('
  `<div class="note">Memesan kembali menutup siklus: paspor batch asal akan mencatat bahwa maggot kembali ke pemasok.</div>`;}
 
 /* ============ PEMBELI ============ */
-function vTerimaFokus(){const inb=B.filter(b=>b.status==='dikirim'),done=B.filter(x=>x.status!=='dikirim'&&x.tgl.startsWith('2 Des'));
- let h=rhead('Terima bahan','Pindai QR surat jalan. ID batch dicatat agar sisa hari ini bisa ditelusuri ke bahan asalnya.');
- h+=`<div class="eyebrow">Tiba hari ini (${inb.length})</div>`;
- h+=inb.length?`<div class="card">`+inb.map(b=>`<div class="item row"><div><b>${esc(b.kom)}</b> <span class="muted sm">${b.kg} kg</span><div class="sm muted">${b.id} · ${esc(b.asal)}</div></div><button class="btn sm" data-act="terimaCepat" data-id="${b.id}">Pindai dan terima</button></div>`).join('')+(inb.length>1?`<div style="margin-top:10px"><button class="btn sm ghost" data-act="terimaCepat" data-id="all">Terima semua</button></div>`:'')+`</div>`:`<div class="note good">Semua batch hari ini sudah diterima. Lanjut ke Pilah.</div>`;
- if(done.length)h+=`<div class="eyebrow">Sudah diterima hari ini</div><div class="card">`+done.map(x=>`<div class="item row"><span>${esc(x.kom)} <span class="muted sm">${x.id}</span></span>${chip(x.status==='diterima'?'ID tercatat':'Ditolak',x.status==='diterima'?'good':'bad')}</div>`).join('')+`</div>`;
- return h+`<div class="note">Pemeriksaan mutu bahan tetap mengikuti SOP dapur. ResiSisa hanya mencatat ID batch dan beratnya sebagai titik awal ketertelusuran sisa.</div>`;}
+function vTerimaFokus(){const F=S.bd,done=B.filter(x=>x.tgl.startsWith('2 Des'));
+ let h=rhead('Terima bahan','Catat bahan yang datang. ResiSisa membuat ID batch agar sisa hari ini bisa ditelusuri ke bahan asalnya.');
+ h+=`<div class="card new"><h3>Catat bahan datang</h3><label class="lb" for="bdK">Komoditas</label><select id="bdK" class="full" data-chg="bd" data-f="kom">${KOM.map((k,i)=>`<option value="${i}"${F.kom==i?' selected':''}>${k[0]}</option>`).join('')}</select>
+ <label class="lb" for="bdA">Asal pemasok (dari nota atau surat jalan)</label><input type="text" id="bdA" list="bdAsal" value="${esc(F.asal)}" placeholder="Nama pemasok atau daerah asal" data-chg="bd" data-f="asal"><datalist id="bdAsal">${ASAL.map(k=>`<option value="${k[0]}">`).join('')}</datalist>
+ <label class="lb" for="bdN">Nomor nota atau surat jalan (boleh kosong)</label><input type="text" id="bdN" value="${esc(F.nota)}" data-chg="bd" data-f="nota">
+ <div class="isi"><span>Berat diterima (kg)</span><input type="number" id="bdKg" min="0" step="0.1" value="${F.kg}" data-chg="bd" data-f="kg" aria-label="Berat diterima dalam kg"></div>
+ <div style="margin-top:8px"><button class="btn" data-act="catatBahan">Catat dan buat ID batch</button></div></div>`;
+ h+=`<div class="eyebrow">Dicatat hari ini (${done.length})</div><div class="card">`+done.map(x=>`<div class="item row"><div><b>${esc(x.kom)}</b> <span class="muted sm">${x.kg} kg</span><div class="sm muted">${x.id} · ${esc(x.asal)}</div></div>${chip('ID tercatat','good')}</div>`).join('')+`</div>`;
+ return h+`<div class="note">Pemeriksaan mutu bahan tetap mengikuti SOP dapur. Pengembangan: bila pemasok sudah punya QR di surat jalan, formulir ini terisi otomatis dari pindaian.</div>`;}
 function vBuyHead(){return `<div class="card"><label class="lb" for="bySel" style="margin-top:0">Masuk sebagai</label><select id="bySel" class="full" data-chg="buyer">${BUYER_LOGIN.map(i=>`<option value="${i}"${S.buyerId===i?' selected':''}>${esc(BUY(i).nama)}</option>`).join('')}</select></div>`;}
 const SPEC={bsf:'Substrat bebas plastik dan tulang keras, kontaminan di bawah 5%.',silase:'Hasil samping ikan segar dan dingin, maksimal 6 jam.',kompos:'Bahan organik terpilah, kontaminan di bawah 15%.',jelantah:'Jelantah tanpa air dan tanpa sisa makanan.',daurulang:'Kemasan bersih, sisa makanan di bawah 20%.'};
 function vBuyPesan(){const b=BUY(S.buyerId),mine=ALLOC.filter(a=>a.buyer===b.id).reduce((x,a)=>x+a.kg,0),mult=[.92,1,1.08,.96,.9],days=['Kam','Jum','Sen','Sel','Rab'],base=mine||b.cap*.55,po=S.po[b.id]||0;
@@ -417,8 +425,11 @@ const ACT={
  tab:d=>{S.sub[S.role]=d.v;render(false)},
  qcPick:d=>{const b=B.find(x=>x.id===d.id);S.qcId=d.id;const o={};CRIT[b.jenis].forEach(k=>o[k]=8);S.qc={org:o,suhu:b.suhu??4,formalin:'neg',ontime:true};render()},
  qcForm:d=>{S.qc.formalin=d.v;render()},qcOt:d=>{S.qc.ontime=d.v==='y';render()},
- terimaCepat:d=>{const L=d.id==='all'?B.filter(b=>b.status==='dikirim'):B.filter(b=>b.id===d.id);L.forEach(b=>{b.status='diterima';b.ev.push({t:'2 Des '+hm(),a:'sppg',x:`Diterima dapur SPPG, ID batch dicatat (${b.kg} kg)`,pub:1})});
-  toast(L.length>1?L.length+' batch diterima, ID tercatat':'ID batch '+L[0].id+' tercatat');render()},
+ catatBahan:()=>{const F=S.bd,k=KOM[F.kom],kg=Number(F.kg),asal=String(F.asal||'').trim(),nota=String(F.nota||'').trim();
+  if(!asal){toast('Isi asal pemasok');return}if(!(kg>0)){toast('Isi berat lebih dari 0');return}
+  const n=String(B.filter(b=>b.id.startsWith('BCH-1202-')).length+1).padStart(2,'0'),id=`BCH-1202-${k[2]}-${n}`,m=ASAL.find(a=>a[0]===asal),t='2 Des '+hm();
+  B.push({id,kom:k[0],jenis:k[1],asal,jarak:m?m[1]:999,kg,suhu:null,es:0,tgl:t,status:'diterima',data:true,ev:[{t,a:'sppg',x:catatTeks(kg,k[0],asal,nota),pub:1}]});
+  S.trace=id;S.bd={kom:F.kom,asal:'',kg:'',nota:''};toast('ID batch '+id+' dibuat');render()},
  qcSave:()=>{const b=B.find(x=>x.id===S.qcId),c=qcCalc(b);b.status=c.ok?'diterima':'ditolak';b.qc={skor:c.skor};
   R.push({kg:b.kg,rej:c.ok?0:b.kg,org:c.skor,ontime:S.qc.ontime?1:0,data:b.data?1:0});
   b.ev.push({t:'2 Des '+hm(),a:'sppg',x:c.ok?`QC terima SPPG: organoleptik ${fmt(c.skor,1)} dari 9, diterima ${b.kg} kg`:`QC terima SPPG: ditolak (${c.is.join('; ')})`,pub:1,p:c.ok?'Lolos pemeriksaan mutu di dapur SPPG':'Tidak lolos pemeriksaan mutu di dapur SPPG, tidak disajikan'});
@@ -448,7 +459,7 @@ const ACT={
  csvDl:()=>{const u=URL.createObjectURL(new Blob([S.csv],{type:'text/csv'})),a=document.createElement('a');a.href=u;a.download='laporan_resisisa.csv';a.click();setTimeout(()=>URL.revokeObjectURL(u),500)},
  csvCp:()=>{navigator.clipboard?.writeText(S.csv).then(()=>toast('CSV disalin'),()=>toast('Salin manual dari kotak teks'))}
 };
-const CHG={
+const CHG={bd:(v,d)=>{S.bd[d.f]=d.f==='kom'?Number(v):v},
  stf:(v,d)=>{ST[d.s][d.f]=Math.max(0,parseFloat(v)||0);S.sent=false;render()},
  qcSuhu:v=>{S.qc.suhu=parseFloat(v)||0;render()},
  nm:(v,d)=>{S.nm[d.f]=parseFloat(v)||0;render()},
